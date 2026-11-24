@@ -22,6 +22,17 @@ namespace CorePublic.Managers
         [SerializeField]
         private bool autoStart = true;
 
+        /// <summary>Remote config key (int) that overrides <see cref="winScreenSkipLevelCount"/>.</summary>
+        public const string WinScreenSkipLevelCountKey = "winScreenSkipLevelCount";
+
+        [Tooltip("The first N levels skip the win screen: the game goes straight to the next level " +
+                 "(onboarding levels without UI friction). 0 = off. Remote config key: " +
+                 WinScreenSkipLevelCountKey)]
+        [SerializeField, Min(0)]
+        private int winScreenSkipLevelCount = 0;
+
+        private ILevelTransition _levelTransition;
+
         public static GameStates LastSavedGameState
         {
             get => (GameStates)PlayerPrefs.GetInt(LastSavedGameStateKey, (int)GameStates.Idle);
@@ -56,6 +67,46 @@ namespace CorePublic.Managers
         /// <see cref="ResumeGame"/>, and dropped by <see cref="ExitGame"/> or a new start.
         /// </summary>
         public bool HasPendingResult => _pendingResult != PendingResult.None;
+
+        /// <summary>
+        /// True when the last won level skips the win screen (it's one of the first
+        /// <see cref="WinScreenSkipLevelCount"/> levels). Set by <see cref="WinGame"/> before
+        /// <see cref="GlobalActions.OnGameWin"/> fires, so it stays right after the level counter
+        /// is increased. False again when the next level starts.
+        /// </summary>
+        public bool IsWinScreenSkipped { get; private set; }
+
+        /// <summary>
+        /// How many levels from the start skip the win screen: the inspector value, or the
+        /// remote config value under <see cref="WinScreenSkipLevelCountKey"/> when it has one.
+        /// </summary>
+        public int WinScreenSkipLevelCount
+        {
+            get
+            {
+                var remoteConfig = RemoteConfig.Instance;
+                if (remoteConfig == null) return winScreenSkipLevelCount;
+
+                try
+                {
+                    if (remoteConfig.HasKey(WinScreenSkipLevelCountKey))
+                        return remoteConfig.GetInt(WinScreenSkipLevelCountKey, winScreenSkipLevelCount);
+                }
+                catch (Exception e)
+                {
+                    // Remote config not initialized (e.g. ManagerScene played directly).
+                    Debug.LogWarning("Could not read " + WinScreenSkipLevelCountKey + " from remote config: " + e.Message);
+                }
+
+                return winScreenSkipLevelCount;
+            }
+        }
+
+        /// <summary>True when the level at <paramref name="levelIndex"/> (0-based) skips the win screen.</summary>
+        public bool ShouldSkipWinScreen(int levelIndex) => levelIndex < WinScreenSkipLevelCount;
+
+        /// <summary>The transition the game registered, or null (the next level loads directly).</summary>
+        public ILevelTransition LevelTransition => _levelTransition;
 
         private bool _hasLevelManager;
 
@@ -175,6 +226,7 @@ namespace CorePublic.Managers
 
             ClearPendingResult();
             ReviveCounter = 0;
+            IsWinScreenSkipped = false;
             GameState = GameStates.InGame;
             LastSavedGameState = GameState;
             GlobalActions.OnGameStarted?.Invoke();
@@ -216,6 +268,7 @@ namespace CorePublic.Managers
             }
 
             LostCounter = 0;
+            IsWinScreenSkipped = ShouldSkipWinScreen(Level);
             GameState = GameStates.Win;
             LastSavedGameState = GameState;
             GlobalActions.OnGameWin?.Invoke();
@@ -314,6 +367,65 @@ namespace CorePublic.Managers
             if (GameState != GameStates.InGame) return;
             if (pending == PendingResult.Win) WinGame();
             else if (pending == PendingResult.Lost) LostGame(reason);
+        }
+
+        /// <summary>
+        /// Sets how the game moves from a won level to the next one (e.g. a camera slide).
+        /// Replaces the one registered before.
+        /// </summary>
+        public void RegisterLevelTransition(ILevelTransition transition)
+        {
+            _levelTransition = transition;
+        }
+
+        /// <summary>Removes <paramref name="transition"/> if it's the registered one.</summary>
+        public void UnregisterLevelTransition(ILevelTransition transition)
+        {
+            if (_levelTransition == transition) _levelTransition = null;
+        }
+
+        /// <summary>
+        /// Moves on to the next level through the registered <see cref="ILevelTransition"/>,
+        /// or calls <paramref name="loadNextLevel"/> right away when none is registered.
+        /// Runs on CoreManager, so the caller (e.g. a win panel) may be deactivated meanwhile.
+        /// </summary>
+        public void PlayLevelTransition(Action loadNextLevel)
+        {
+            if (loadNextLevel == null)
+            {
+                Debug.LogError("PlayLevelTransition needs a loadNextLevel callback");
+                return;
+            }
+
+            if (_levelTransition == null)
+            {
+                loadNextLevel();
+                return;
+            }
+
+            StartCoroutine(PlayLevelTransitionCoroutine(_levelTransition, loadNextLevel));
+        }
+
+        private IEnumerator PlayLevelTransitionCoroutine(ILevelTransition transition, Action loadNextLevel)
+        {
+            var loaded = false;
+            yield return transition.Play(() =>
+            {
+                if (loaded)
+                {
+                    Debug.LogWarning("The level transition loaded the next level more than once; ignored");
+                    return;
+                }
+
+                loaded = true;
+                loadNextLevel();
+            });
+
+            if (!loaded)
+            {
+                Debug.LogWarning("The level transition ended without loading the next level; loading it now");
+                loadNextLevel();
+            }
         }
 
         private void SetPendingResult(PendingResult result, Enum lostReason)
