@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using CorePublic.CurrencySystem;
 using CorePublic.Helpers;
 using CorePublic.Interfaces;
@@ -64,9 +65,13 @@ namespace CorePublic.Managers
 
         /// <summary>
         /// True when a win or loss was called while the game was paused. It's applied on
-        /// <see cref="ResumeGame"/>, and dropped by <see cref="ExitGame"/> or a new start.
+        /// resume (when the last pause owner calls <see cref="RemovePause"/>), and dropped by
+        /// <see cref="ExitGame"/> or a new start.
         /// </summary>
         public bool HasPendingResult => _pendingResult != PendingResult.None;
+
+        // Everyone holding a pause (see AddPause). The level stays paused while this isn't empty.
+        private readonly HashSet<object> _pauseOwners = new HashSet<object>();
 
         /// <summary>
         /// True when the last won level skips the win screen (it's one of the first
@@ -225,6 +230,7 @@ namespace CorePublic.Managers
             }
 
             ClearPendingResult();
+            _pauseOwners.Clear();
             ReviveCounter = 0;
             IsWinScreenSkipped = false;
             GameState = GameStates.InGame;
@@ -334,6 +340,42 @@ namespace CorePublic.Managers
             GlobalActions.OnGameEnded?.Invoke();
         }
 
+        /// <summary>
+        /// Pauses the running level on behalf of <paramref name="owner"/> (usually the caller, <c>this</c>).
+        /// The level stays paused until every owner has called <see cref="RemovePause"/>, so a popup,
+        /// the tutorial and anything else can pause without resuming each other's pause.
+        /// Does nothing outside a running level. All owners are dropped when a level starts or exits.
+        /// </summary>
+        public void AddPause(object owner)
+        {
+            if (owner == null)
+            {
+                Debug.LogError("AddPause needs an owner, usually the caller (this)");
+                return;
+            }
+
+            if (!IsLevelInProgress) return;
+            if (!_pauseOwners.Add(owner)) return;
+            if (GameState == GameStates.InGame) EnterPause();
+        }
+
+        /// <summary>
+        /// Drops <paramref name="owner"/>'s pause. The level resumes when no owner is left, and a win
+        /// or loss called during the pause is applied then. Does nothing if this owner holds no pause.
+        /// </summary>
+        public void RemovePause(object owner)
+        {
+            if (owner == null || !_pauseOwners.Remove(owner)) return;
+            if (_pauseOwners.Count == 0 && GameState == GameStates.Pause) ExitPause();
+        }
+
+        /// <summary>True while <paramref name="owner"/> holds a pause.</summary>
+        public bool IsPausedBy(object owner)
+        {
+            return owner != null && _pauseOwners.Contains(owner);
+        }
+
+        [Obsolete("Use AddPause(this): pauses from different places then don't resume each other.")]
         public void PauseGame()
         {
             if (GameState != GameStates.InGame)
@@ -342,11 +384,10 @@ namespace CorePublic.Managers
                 return;
             }
 
-            GameState = GameStates.Pause;
-            LastSavedGameState = GameState;
-            GlobalActions.OnGamePaused?.Invoke();
+            AddPause(this);
         }
 
+        [Obsolete("Use RemovePause(this): pauses from different places then don't resume each other.")]
         public void ResumeGame()
         {
             if (GameState != GameStates.Pause)
@@ -355,6 +396,18 @@ namespace CorePublic.Managers
                 return;
             }
 
+            RemovePause(this);
+        }
+
+        private void EnterPause()
+        {
+            GameState = GameStates.Pause;
+            LastSavedGameState = GameState;
+            GlobalActions.OnGamePaused?.Invoke();
+        }
+
+        private void ExitPause()
+        {
             GameState = GameStates.InGame;
             LastSavedGameState = GameState;
             GlobalActions.OnGameResumed?.Invoke();
@@ -463,6 +516,7 @@ namespace CorePublic.Managers
         public void SetStateToIdle()
         {
             ClearPendingResult();
+            _pauseOwners.Clear();
             GameState = GameStates.Idle;
             LastSavedGameState = GameState;
         }
