@@ -23,15 +23,6 @@ namespace CorePublic.Managers
         [SerializeField]
         private bool autoStart = true;
 
-        /// <summary>Remote config key (int) that overrides <see cref="winScreenSkipLevelCount"/>.</summary>
-        public const string WinScreenSkipLevelCountKey = "winScreenSkipLevelCount";
-
-        [Tooltip("The first N levels skip the win screen: the game goes straight to the next level " +
-                 "(onboarding levels without UI friction). 0 = off. Remote config key: " +
-                 WinScreenSkipLevelCountKey)]
-        [SerializeField, Min(0)]
-        private int winScreenSkipLevelCount = 0;
-
         private ILevelTransition _levelTransition;
 
         public static GameStates LastSavedGameState
@@ -72,43 +63,6 @@ namespace CorePublic.Managers
 
         // Everyone holding a pause (see AddPause). The level stays paused while this isn't empty.
         private readonly HashSet<object> _pauseOwners = new HashSet<object>();
-
-        /// <summary>
-        /// True when the last won level skips the win screen (it's one of the first
-        /// <see cref="WinScreenSkipLevelCount"/> levels). Set by <see cref="WinGame"/> before
-        /// <see cref="GlobalActions.OnGameWin"/> fires, so it stays right after the level counter
-        /// is increased. False again when the next level starts.
-        /// </summary>
-        public bool IsWinScreenSkipped { get; private set; }
-
-        /// <summary>
-        /// How many levels from the start skip the win screen: the inspector value, or the
-        /// remote config value under <see cref="WinScreenSkipLevelCountKey"/> when it has one.
-        /// </summary>
-        public int WinScreenSkipLevelCount
-        {
-            get
-            {
-                var remoteConfig = RemoteConfig.Instance;
-                if (remoteConfig == null) return winScreenSkipLevelCount;
-
-                try
-                {
-                    if (remoteConfig.HasKey(WinScreenSkipLevelCountKey))
-                        return remoteConfig.GetInt(WinScreenSkipLevelCountKey, winScreenSkipLevelCount);
-                }
-                catch (Exception e)
-                {
-                    // Remote config not initialized (e.g. ManagerScene played directly).
-                    Debug.LogWarning("Could not read " + WinScreenSkipLevelCountKey + " from remote config: " + e.Message);
-                }
-
-                return winScreenSkipLevelCount;
-            }
-        }
-
-        /// <summary>True when the level at <paramref name="levelIndex"/> (0-based) skips the win screen.</summary>
-        public bool ShouldSkipWinScreen(int levelIndex) => levelIndex < WinScreenSkipLevelCount;
 
         /// <summary>The transition the game registered, or null (the next level loads directly).</summary>
         public ILevelTransition LevelTransition => _levelTransition;
@@ -232,7 +186,6 @@ namespace CorePublic.Managers
             ClearPendingResult();
             _pauseOwners.Clear();
             ReviveCounter = 0;
-            IsWinScreenSkipped = false;
             GameState = GameStates.InGame;
             LastSavedGameState = GameState;
             GlobalActions.OnGameStarted?.Invoke();
@@ -274,7 +227,6 @@ namespace CorePublic.Managers
             }
 
             LostCounter = 0;
-            IsWinScreenSkipped = ShouldSkipWinScreen(Level);
             GameState = GameStates.Win;
             LastSavedGameState = GameState;
             GlobalActions.OnGameWin?.Invoke();

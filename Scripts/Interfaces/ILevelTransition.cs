@@ -14,7 +14,6 @@ namespace CorePublic.Interfaces
         /// Plays the transition. Call <paramref name="loadNextLevel"/> exactly once, at the moment
         /// the next level should load (it may be at the start, the middle or the end).
         /// The level counter is already increased when this runs.
-        /// <see cref="Managers.CoreManager.IsWinScreenSkipped"/> tells whether the player saw a win screen.
         /// </summary>
         IEnumerator Play(Action loadNextLevel);
     }
