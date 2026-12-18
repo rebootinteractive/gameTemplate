@@ -20,9 +20,10 @@ namespace CorePublic.Editor.Levels
     public static class LevelJsonWatcher
     {
         /// <summary>
-        /// A level's JSON file changed and passed its check. Raised on the main thread, in edit and Play mode. In Play
-        /// mode a game loads the saved level here only when AutoLoad is on; otherwise the new content shows the next time
-        /// that level loads (the game re-reads it because LevelJsonVersion changed).
+        /// A level's JSON file changed and passed its check. Raised on the main thread, in edit and Play mode (games
+        /// rebuild an edit-time preview here). In Play mode, with AutoLoad on, the watcher then loads the saved level
+        /// itself (LevelNavigation); off, the new content shows the next time that level loads (the game re-reads it
+        /// because LevelJsonVersion changed).
         /// </summary>
         public static event Action<LevelData> LevelChanged;
 
@@ -148,6 +149,13 @@ namespace CorePublic.Editor.Levels
                 : $"[Level JSON] {name} changed: {e.Level.name} shows it the next time it loads (Auto Load Saved Levels is off).", e.Level);
             try { LevelChanged?.Invoke(e.Level); }
             catch (Exception ex) { Debug.LogException(ex); }
+
+            if (EditorApplication.isPlaying && AutoLoad)
+            {
+                int index = LevelNavigation.FunnelIndexOf(e.Level);
+                if (index < 0) Debug.LogWarning($"[Level JSON] {e.Level.name} is not in the level funnel, so it can't be played. Add it to the funnel.", e.Level);
+                else if (!LevelNavigation.Load(index)) Debug.LogWarning("[Level JSON] Can't load the level: the game has no level loader running (LevelNavigation).");
+            }
         }
 
         /// <summary>Logs once about a new JSON file in a level folder that no level asset uses yet.</summary>
