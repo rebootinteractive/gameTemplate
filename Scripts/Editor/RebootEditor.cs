@@ -1,7 +1,6 @@
 using CorePublic.ScriptableObjects;
 using UnityEditor;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 namespace CorePublic.Editor
 {
@@ -40,13 +39,6 @@ namespace CorePublic.Editor
         {
             Debug.Log("Clearing save data");
             PlayerPrefs.DeleteAll();
-        }
-
-
-        [MenuItem("Reboot/Reset Scene %#r")]
-        public static void ResetScene()
-        {
-            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
 
 
