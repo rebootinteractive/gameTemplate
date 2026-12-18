@@ -19,8 +19,39 @@ namespace CorePublic.Editor.Levels
     [InitializeOnLoad]
     public static class LevelJsonWatcher
     {
-        /// <summary>A level's JSON file changed and passed its check. Raised on the main thread, in edit and Play mode.</summary>
+        /// <summary>
+        /// A level's JSON file changed and passed its check. Raised on the main thread, in edit and Play mode. In Play
+        /// mode a game loads the saved level here only when AutoLoad is on; otherwise the new content shows the next time
+        /// that level loads (the game re-reads it because LevelJsonVersion changed).
+        /// </summary>
         public static event Action<LevelData> LevelChanged;
+
+        const string AutoLoadMenu = "Tools/Reboot/Levels/Auto Load Saved Levels";
+        const string AutoLoadPref = "Reboot.Levels.AutoLoadSavedLevels";
+
+        /// <summary>
+        /// Play mode: load a level as soon as its file is saved (on), or leave the running level alone (off, the default:
+        /// a save from someone else's AI doesn't pull the player out of their level). Per machine (EditorPrefs).
+        /// </summary>
+        public static bool AutoLoad
+        {
+            get => EditorPrefs.GetBool(AutoLoadPref, false);
+            set => EditorPrefs.SetBool(AutoLoadPref, value);
+        }
+
+        [MenuItem(AutoLoadMenu, priority = 21)]
+        static void ToggleAutoLoad()
+        {
+            AutoLoad = !AutoLoad;
+            Debug.Log($"[Level JSON] Auto Load Saved Levels: {(AutoLoad ? "on" : "off")}.");
+        }
+
+        [MenuItem(AutoLoadMenu, true)]
+        static bool ToggleAutoLoadCheck()
+        {
+            Menu.SetChecked(AutoLoadMenu, AutoLoad);
+            return true;
+        }
 
         const double PollSeconds = 0.2;
         const double SettleSeconds = 0.15;   // a file must stay unchanged this long before it is read (editors write in steps)
@@ -112,7 +143,9 @@ namespace CorePublic.Editor.Levels
             LevelJsonErrorOverlay.Hide();
             e.Level.LevelJsonVersion++;
             if (!EditorApplication.isPlaying) AssetDatabase.ImportAsset(e.Path);   // keeps the TextAsset (what builds read) in step
-            Debug.Log($"[Level JSON] {name} changed: reloading {e.Level.name}.", e.Level);
+            Debug.Log(!EditorApplication.isPlaying || AutoLoad
+                ? $"[Level JSON] {name} changed: reloading {e.Level.name}."
+                : $"[Level JSON] {name} changed: {e.Level.name} shows it the next time it loads (Auto Load Saved Levels is off).", e.Level);
             try { LevelChanged?.Invoke(e.Level); }
             catch (Exception ex) { Debug.LogException(ex); }
         }
