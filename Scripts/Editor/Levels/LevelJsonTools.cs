@@ -13,12 +13,12 @@ namespace CorePublic.Editor.Levels
 {
     /// <summary>
     /// Level JSON tools: checking files with the game's ILevelJsonValidator, the menu items an AI can run through the
-    /// Unity CLI (`unity command editor invoke_menu --path "Tools/Reboot/Levels/..."`), and the check before every build.
+    /// Unity CLI (`unity command editor invoke_menu --path "Reboot/Levels/..."`), and the check before every build.
     /// </summary>
     public static class LevelJsonTools
     {
         const string Tag = "[Level JSON]";
-        const string Menu = "Tools/Reboot/Levels/";
+        const string Menu = "Reboot/Levels/";
 
         static List<ILevelJsonValidator> _validators;
 

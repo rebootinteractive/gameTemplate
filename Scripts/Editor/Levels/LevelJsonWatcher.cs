@@ -27,7 +27,7 @@ namespace CorePublic.Editor.Levels
         /// </summary>
         public static event Action<LevelData> LevelChanged;
 
-        const string AutoLoadMenu = "Tools/Reboot/Levels/Auto Load Saved Levels";
+        const string AutoLoadMenu = "Reboot/Levels/Auto Load Saved Levels";
         const string AutoLoadPref = "Reboot.Levels.AutoLoadSavedLevels";
 
         /// <summary>
@@ -168,7 +168,7 @@ namespace CorePublic.Editor.Levels
                 {
                     var path = file.Replace('\\', '/');
                     if (KnownFiles.Contains(path) || !Hinted.Add(path)) continue;
-                    Debug.Log($"[Level JSON] {path} is not a level yet. Make it one with Tools > Reboot > Levels > Add New Level Files.");
+                    Debug.Log($"[Level JSON] {path} is not a level yet. Make it one with Reboot > Levels > Add New Level Files.");
                 }
             }
         }

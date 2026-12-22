@@ -10,7 +10,7 @@ using UnityEngine;
 namespace CorePublic.Editor.Levels
 {
     /// <summary>
-    /// The level page (Tools > Reboot > Levels > Level Editor). On its own it is a level picker for the current funnel:
+    /// The level page (Reboot > Levels > Level Editor). On its own it is a level picker for the current funnel:
     /// dropdown and &lt; / &gt; in funnel order, the level's asset and JSON file, Set as Selected (the saved level counter,
     /// so the next Play starts there) and Play. In Play mode picking
     /// a level loads it in the running game (LevelNavigation), and the window follows the game's own level changes
@@ -22,7 +22,7 @@ namespace CorePublic.Editor.Levels
     /// </summary>
     public class LevelEditor : EditorWindow
     {
-        const string Menu = "Tools/Reboot/Levels/Level Editor";
+        const string Menu = "Reboot/Levels/Level Editor";
 
         [MenuItem(Menu, priority = 40)]
         public static void Open()

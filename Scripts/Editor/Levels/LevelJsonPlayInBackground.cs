@@ -7,12 +7,12 @@ namespace CorePublic.Editor.Levels
     /// Keeps the game running in Play mode while the Editor is in the background, so a level file saved from another
     /// window (an AI's terminal, a text editor) shows at once instead of when Unity gets focus back. Only in projects
     /// whose levels use JSON files, only in the Editor: the project's own Run In Background (what builds use) is put
-    /// back when Play stops. Toggle: Tools > Reboot > Levels > Keep Playing In Background (on by default).
+    /// back when Play stops. Toggle: Reboot > Levels > Keep Playing In Background (on by default).
     /// </summary>
     [InitializeOnLoad]
     static class LevelJsonPlayInBackground
     {
-        const string MenuPath = "Tools/Reboot/Levels/Keep Playing In Background";
+        const string MenuPath = "Reboot/Levels/Keep Playing In Background";
         const string PrefKey = "Reboot.Levels.KeepPlayingInBackground";
         const string SavedKey = "Reboot.Levels.RunInBackgroundBeforePlay";   // SessionState: survives the domain reload on entering Play
 
