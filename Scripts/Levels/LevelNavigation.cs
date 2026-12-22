@@ -73,6 +73,45 @@ namespace CorePublic.Levels
             int to = Mathf.Clamp(Mathf.Min(current, total - 1) + delta, 0, total - 1);
             return to != current && Load(to);
         }
+
+#if UNITY_EDITOR
+        /// <summary>Editor: the current funnel, read from the assets (no running LevelManager needed). Null if none.</summary>
+        public static LevelFunnel EditorCurrentFunnel()
+        {
+            foreach (var guid in UnityEditor.AssetDatabase.FindAssets("t:" + nameof(LevelFunnelLibrary)))
+            {
+                var lib = UnityEditor.AssetDatabase.LoadAssetAtPath<LevelFunnelLibrary>(UnityEditor.AssetDatabase.GUIDToAssetPath(guid));
+                if (!lib || lib.LevelFunnels == null) continue;
+                if (lib.LevelFunnelIndex >= 0 && lib.LevelFunnelIndex < lib.LevelFunnels.Length) return lib.LevelFunnels[lib.LevelFunnelIndex];
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Editor, outside Play: makes this level the saved level counter (CoreManager.SetLevel, no callback), so the
+        /// next Play, from the game scene or the boot scene, starts on it. False when it isn't in the current funnel.
+        /// </summary>
+        public static bool EditorSetAsSelected(LevelData level)
+        {
+            var funnel = EditorCurrentFunnel();
+            int index = funnel && funnel.Levels != null && level ? System.Array.IndexOf(funnel.Levels, level) : -1;
+            if (index < 0)
+            {
+                Debug.LogWarning($"[Levels] {(level ? level.name : "This level")} is not in the current level funnel, so it can't be selected. Add it to the funnel.", level);
+                return false;
+            }
+            CoreManager.SetLevel(index, preventCallback: true);
+            return true;
+        }
+
+        /// <summary>Editor, outside Play: selects this level (EditorSetAsSelected) and enters Play in the open scene.</summary>
+        public static void EditorPlay(LevelData level)
+        {
+            if (Application.isPlaying || !EditorSetAsSelected(level)) return;
+            UnityEditor.EditorPrefs.SetBool("RebootPlayMode_EnableInitialScene", false);   // Reboot play-mode tool: start in the open scene
+            UnityEditor.EditorApplication.isPlaying = true;
+        }
+#endif
     }
 
     /// <summary>A game's way of loading a level; register it with LevelNavigation.RegisterLoader.</summary>

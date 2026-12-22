@@ -18,11 +18,6 @@ namespace CorePublic.Managers
         [Tooltip("If checked, level manager will load last played level automatically when game is started")]
         public bool autoLoad = true;
 
-        /// <summary>
-        /// If true, it means the level is loaded in design mode which means it was already in scene in editor and that level will be used as loaded level.
-        /// </summary>
-        public bool InDesignMode { get; private set; }
-
         protected CoreManager CoreManager;
 
         public int NumberOfTotalLevels => LevelFunnelLibrary.GetNumberOfTotalLevelsOfCurrentFunnel();
@@ -41,12 +36,6 @@ namespace CorePublic.Managers
         public GameObject ActiveLevelObject => transform.childCount > 0 ? transform.GetChild(0).gameObject : null;
 
 
-#if UNITY_EDITOR
-        public LevelData TestLevelData;
-        [Tooltip("If checked, level manager will load level in design mode which means it will not load from Level Data, but it will behave as if there is a level loaded.")]
-        public bool EnableDesignMode = true;
-#endif
-
         /// <summary>
         /// Cache of valid repeating level indices to avoid recalculating every time
         /// </summary>
@@ -60,21 +49,6 @@ namespace CorePublic.Managers
             LevelFunnelLibrary = LevelFunnelLibrary.LoadRemoteSettings();
             
             yield return null;
-
-#if UNITY_EDITOR
-            if (Application.isEditor && EnableDesignMode)
-            {
-                InDesignMode = true;
-                GlobalActions.OnNewLevelLoaded.Invoke();
-                yield break;
-            }
-
-            if (TestLevelData)
-            {
-                LoadLevel(TestLevelData);
-                yield break;
-            }
-#endif
 
             //Error protection
             if (NumberOfTotalLevels == 0)
@@ -235,12 +209,6 @@ namespace CorePublic.Managers
             _cachedTotalLevels = -1;
         }
 
-#if UNITY_EDITOR
-        public void LoadTestLevel()
-        {
-            LoadLevel(TestLevelData);
-        }
-#endif
         public virtual void LoadLevel(LevelData levelData)
         {
             ClearLoadedLevel();
@@ -316,17 +284,12 @@ namespace CorePublic.Managers
 
             // Clear cache when object is destroyed
             ClearRepeatingLevelCache();
-
-#if UNITY_EDITOR
-            TestLevelData = null;
-#endif
         }
 
         public string GetStats()
         {
             string stats = "";
             stats += "Is Level Loaded: " + LevelIsLoaded + "\n";
-            stats += "Level Manager Design Mode: " + InDesignMode + "\n";
             if (ActiveLevelData)
             {
                 stats += "Active Level: " + ActiveLevelData.LevelName;

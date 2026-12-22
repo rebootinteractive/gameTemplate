@@ -11,7 +11,8 @@ namespace CorePublic.Editor.Levels
 {
     /// <summary>
     /// The level page (Tools > Reboot > Levels > Level Editor). On its own it is a level picker for the current funnel:
-    /// dropdown and &lt; / &gt; in funnel order, the level's asset and JSON file, Play As Test Level. In Play mode picking
+    /// dropdown and &lt; / &gt; in funnel order, the level's asset and JSON file, Set as Selected (the saved level counter,
+    /// so the next Play starts there) and Play. In Play mode picking
     /// a level loads it in the running game (LevelNavigation), and the window follows the game's own level changes
     /// (level keys, win / next level, hot reload, debug jumps).
     ///
@@ -99,13 +100,7 @@ namespace CorePublic.Editor.Levels
             if (SelectedIndex >= Levels.Length) SelectedIndex = Levels.Length - 1;
         }
 
-        static LevelFunnel CurrentFunnelQuiet()
-        {
-            var lib = AssetDatabase.FindAssets($"t:{nameof(LevelFunnelLibrary)}")
-                .Select(g => AssetDatabase.LoadAssetAtPath<LevelFunnelLibrary>(AssetDatabase.GUIDToAssetPath(g))).FirstOrDefault(l => l);
-            return lib && lib.LevelFunnels != null && lib.LevelFunnelIndex >= 0 && lib.LevelFunnelIndex < lib.LevelFunnels.Length
-                ? lib.LevelFunnels[lib.LevelFunnelIndex] : null;
-        }
+        static LevelFunnel CurrentFunnelQuiet() => LevelNavigation.EditorCurrentFunnel();
 
         /// <summary>Picks a level. fromGame: the game already shows it, so it isn't loaded again.</summary>
         protected void Select(int index, bool fromGame = false)
@@ -202,7 +197,13 @@ namespace CorePublic.Editor.Levels
                         if (GUILayout.Button("Clear", GUILayout.Width(50))) ClearPreview();
                         PreviewOnSelect = GUILayout.Toggle(PreviewOnSelect, "Preview on pick", GUILayout.Width(110));
                     }
-                    if (GUILayout.Button("Play As Test Level", GUILayout.Width(130))) PlayAsTestLevel(level);
+                    using (new EditorGUI.DisabledScope(!_hasFunnel))
+                    {
+                        if (GUILayout.Button(new GUIContent("Set as Selected", "Makes this the saved level counter: the next Play (game scene or boot scene) starts on it."), GUILayout.Width(110)))
+                            LevelNavigation.EditorSetAsSelected(level);
+                        if (GUILayout.Button(new GUIContent("Play", "Set as Selected, then enter Play in the open scene."), GUILayout.Width(50)))
+                            LevelNavigation.EditorPlay(level);
+                    }
                 }
                 if (level.levelJson && GUILayout.Button("Open File", GUILayout.Width(80)))
                     EditorUtility.OpenWithDefaultApp(AssetDatabase.GetAssetPath(level.levelJson));
@@ -210,30 +211,12 @@ namespace CorePublic.Editor.Levels
                 GUILayout.FlexibleSpace();
             }
 
-            var test = LevelManager.Instance ? LevelManager.Instance.TestLevelData : null;
-            if (test && !Application.isPlaying)
-                using (new EditorGUILayout.HorizontalScope())
-                {
-                    EditorGUILayout.LabelField("Test level", test.name);
-                    if (GUILayout.Button("Clear Test Level", GUILayout.Width(120))) SetTestLevel(null);
-                }
-        }
-
-        /// <summary>Sets the open scene's LevelManager test level and enters Play on it.</summary>
-        protected void PlayAsTestLevel(LevelData level)
-        {
-            if (!LevelManager.Instance) { Debug.LogWarning("[Levels] No LevelManager in the open scenes: open the game scene first."); return; }
-            EditorPrefs.SetBool("RebootPlayMode_EnableInitialScene", false);   // Reboot play-mode tool: start in the open scene
-            LevelManager.Instance.TestLevelData = level;                        // not saved: only this Play session
-            EditorApplication.isPlaying = true;
-        }
-
-        static void SetTestLevel(LevelData level)
-        {
-            var lm = LevelManager.Instance;
-            if (!lm) return;
-            lm.TestLevelData = level;
-            EditorUtility.SetDirty(lm);
+            if (!Application.isPlaying && _hasFunnel)
+            {
+                int counter = CoreManager.GameLevel;
+                string name = counter >= 0 && counter < Levels.Length && Levels[counter] ? Levels[counter].name : "past the funnel's end (repeating levels)";
+                EditorGUILayout.LabelField("Selected level", $"{counter + 1}  {name}");
+            }
         }
     }
 }

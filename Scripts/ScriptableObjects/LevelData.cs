@@ -130,24 +130,13 @@ namespace CorePublic.ScriptableObjects
             return changed;
         }
 
+        /// <summary>Makes this level the saved level counter and enters Play in the open scene (Level Editor's Play).</summary>
 #if ODIN_INSPECTOR
         [Sirenix.OdinInspector.Button]
 #else
         [ContextMenu("Play Level")]
 #endif
-        public void PlayLevel()
-        {
-            //Start editor play mode
-            UnityEditor.EditorApplication.isPlaying = true;
-            var levelManager = FindObjectOfType<LevelManager>();
-            if (levelManager == null)
-            {
-                Debug.LogError("Level Manager not found in scene");
-                return;
-            }
-            levelManager.TestLevelData = this;
-
-        }
+        public void PlayLevel() => CorePublic.Levels.LevelNavigation.EditorPlay(this);
 #endif
     }
 }
