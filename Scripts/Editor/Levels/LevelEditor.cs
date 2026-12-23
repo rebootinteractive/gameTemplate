@@ -96,7 +96,7 @@ namespace CorePublic.Editor.Levels
                 ? funnel.Levels.ToArray()
                 : AssetDatabase.FindAssets($"t:{nameof(LevelData)}").Select(g => AssetDatabase.LoadAssetAtPath<LevelData>(AssetDatabase.GUIDToAssetPath(g)))
                     .Where(l => l).OrderBy(l => AssetDatabase.GetAssetPath(l), Comparer<string>.Create(EditorUtility.NaturalCompare)).ToArray();
-            _names = Levels.Select((l, i) => !l ? $"{i + 1}  (missing)" : l.levelJson ? $"{i + 1}  {l.name}  ·  {l.levelJson.name}" : $"{i + 1}  {l.name}").ToArray();
+            _names = Levels.Select((l, i) => !l ? $"{i + 1}  (missing)" : l.levelJson ? (l.name == LevelJsonTools.NumberedName(i, l.levelJson.name) ? $"{i + 1}  {l.levelJson.name}" : $"{i + 1}  {l.name}  ·  {l.levelJson.name}") : $"{i + 1}  {l.name}").ToArray();
             if (SelectedIndex >= Levels.Length) SelectedIndex = Levels.Length - 1;
         }
 

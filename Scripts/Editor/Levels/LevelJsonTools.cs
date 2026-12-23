@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using CorePublic.Levels;
 using CorePublic.ScriptableObjects;
 using UnityEditor;
@@ -105,6 +106,40 @@ namespace CorePublic.Editor.Levels
             CreateLevels(files, assetFolder);
         }
 
+        static readonly Regex NumberPrefix = new Regex(@"^Level\s*\d+\s*-\s*", RegexOptions.IgnoreCase);
+
+        /// <summary>A level's name without its number: its JSON file's name, else the asset name without "Level N - ".</summary>
+        public static string BaseName(LevelData level) =>
+            !level ? "" : level.levelJson ? level.levelJson.name : NumberPrefix.Replace(level.name, "");
+
+        /// <summary>The asset name of the level at funnel index `index`: "Level N - name" (N counts from 1).</summary>
+        public static string NumberedName(int index, string baseName) => $"Level {index + 1} - {baseName}";
+
+        /// <summary>
+        /// Renames every level asset of the current funnel to "Level N - name" by its place in the funnel (name = its JSON
+        /// file's name). Run it after reordering the funnel. Only names change; GUIDs and references stay.
+        /// </summary>
+        [MenuItem(Menu + "Name Levels By Funnel Order", priority = 2)]
+        public static void NameLevelsByFunnelOrder()
+        {
+            var funnel = CurrentFunnel();
+            if (funnel == null || funnel.Levels == null) return;
+            var renamed = 0;
+            var seen = new HashSet<LevelData>();
+            for (int i = 0; i < funnel.Levels.Length; i++)
+            {
+                var level = funnel.Levels[i];
+                if (!level || !seen.Add(level)) continue;   // a level listed twice keeps its first number
+                var name = NumberedName(i, BaseName(level));
+                if (level.name == name) continue;
+                var error = AssetDatabase.RenameAsset(AssetDatabase.GetAssetPath(level), name);
+                if (!string.IsNullOrEmpty(error)) { Debug.LogError($"{Tag} Could not rename {level.name} to {name}: {error}", level); continue; }
+                renamed++;
+            }
+            AssetDatabase.SaveAssets();
+            Debug.Log($"{Tag} Named {renamed} level asset(s) by their place in {funnel.name} ({funnel.Levels.Length} levels).", funnel);
+        }
+
         [MenuItem("Assets/Create Level From JSON", priority = 2000)]
         static void CreateFromSelection()
         {
@@ -120,14 +155,16 @@ namespace CorePublic.Editor.Levels
             Selection.objects.OfType<TextAsset>().Any(t => AssetDatabase.GetAssetPath(t).EndsWith(".json", StringComparison.OrdinalIgnoreCase));
 
         /// <summary>
-        /// Makes a level asset (the game's LevelData type, named like the file) for each JSON file and adds it to the end
-        /// of the current level funnel. assetFolder null: next to the file. Returns the levels made.
+        /// Makes a level asset (the game's LevelData type, named "Level N - file name" by its place in the funnel) for each
+        /// JSON file and adds it to the end of the current level funnel. assetFolder null: next to the file. Returns the levels made.
         /// </summary>
         public static List<LevelData> CreateLevels(IList<string> jsonPaths, string assetFolder)
         {
             var made = new List<LevelData>();
             var type = LevelType();
             if (type == null) return made;
+            var funnel = CurrentFunnel();
+            var next = funnel && funnel.Levels != null ? funnel.Levels.Length : 0;   // funnel index of the next new level
 
             foreach (var path in jsonPaths)
             {
@@ -146,7 +183,7 @@ namespace CorePublic.Editor.Levels
                 }
 
                 var folder = string.IsNullOrEmpty(assetFolder) ? Path.GetDirectoryName(path)?.Replace('\\', '/') : assetFolder;
-                var assetPath = AssetDatabase.GenerateUniqueAssetPath($"{folder}/{Path.GetFileNameWithoutExtension(path)}.asset");
+                var assetPath = AssetDatabase.GenerateUniqueAssetPath($"{folder}/{NumberedName(next + made.Count, Path.GetFileNameWithoutExtension(path))}.asset");
                 AssetDatabase.CreateAsset(level, assetPath);
                 made.Add(level);
                 Debug.Log($"{Tag} Made level {assetPath} from {Path.GetFileName(path)}.", level);
