@@ -16,7 +16,7 @@ namespace CorePublic.Managers
 
         public T FindGlobalSO<T>() where T : GlobalSO<T>
         {
-            var globalSO = GlobalScriptableObjects.FirstOrDefault(x => x.GetType() == typeof(T));
+            var globalSO = GlobalScriptableObjects.FirstOrDefault(x => x != null && x.GetType() == typeof(T));
             if (globalSO == null)
             {
                 Debug.LogError($"GlobalSO of type {typeof(T).Name} not found. Please ensure you have created a GlobalSO of type {typeof(T).Name} and assigned it to the GlobalScriptableObjectManager.");

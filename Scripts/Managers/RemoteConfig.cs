@@ -166,6 +166,12 @@ namespace CorePublic.Managers
             return RemoteConfigService.Instance.appConfig.HasKey(key);
         }
     
+        /// <summary>Every key remote config has. Empty when the service can't list them.</summary>
+        public virtual string[] GetKeys()
+        {
+            return RemoteConfigService.Instance.appConfig?.GetKeys() ?? new string[0];
+        }
+
         public virtual string GetJson(string key, string defaultValue = "")
         {
             if (!HasKey(key))

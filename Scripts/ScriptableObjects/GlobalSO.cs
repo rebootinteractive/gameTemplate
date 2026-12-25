@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using CorePublic.Managers;
 using UnityEngine;
 
@@ -27,8 +28,10 @@ namespace CorePublic.ScriptableObjects
         }
     }
 
-    public abstract class GlobalSO<T> : ScriptableObject where T : GlobalSO<T>
+    public abstract class GlobalSO<T> : ScriptableObject, IGlobalSO where T : GlobalSO<T>
     {
+        ScriptableObject IGlobalSO.Current => Instance;
+
         private static T _instance;
 
         /// <summary>
@@ -118,8 +121,9 @@ namespace CorePublic.ScriptableObjects
         }
 
         /// <summary>
-        /// If not null, it will be used to load settings from remote config. If null, it means this settings will not be loaded from remote config.
-        /// To enable remote config, fill the RemoteConfigKey at the child class.
+        ///     Optional: a remote config key whose value is a JSON object with any of this asset's fields, to change
+        ///     many at once. Null = no such key. Single fields don't need it: each one always has its own key,
+        ///     "Class_field" (see SettingsFields), which wins over the JSON.
         /// </summary>
         protected virtual string RemoteConfigKey { get; } = null;
 
@@ -130,28 +134,66 @@ namespace CorePublic.ScriptableObjects
         /// </summary>
         protected virtual void LoadSettings()
         {
-            if (string.IsNullOrEmpty(RemoteConfigKey)) return;
-            if (RemoteConfig.Instance == null) return;
-            if (RemoteConfig.Instance.HasKey(RemoteConfigKey) == false) return;
+            var remote = RemoteConfig.Instance;
+            if (remote == null) return;
 
-            var json = RemoteConfig.Instance.GetJson(RemoteConfigKey);
-            if (string.IsNullOrEmpty(json)) return;
+            var fields = SettingsFields.Of(typeof(T));
+            WarnUnknownKeys(remote, fields);
 
-            var copy = Instantiate((T)this);
-            copy.name = $"{name} (Runtime)";
+            var copy = ApplyRemoteJson(remote);
+            foreach (var field in fields)
+            {
+                if (!SettingsFields.CanBeRemote(field)) continue;
+                var key = SettingsFields.RemoteKey(typeof(T), field.Name);
+                if (!remote.HasKey(key)) continue;
+
+                if (copy == null) copy = CreateRuntimeCopy();
+                SettingsFields.ApplyRemote(remote, key, field, copy);
+            }
+
+            if (copy == null) return;
+            _instance = copy;
+            _instanceIsRuntimeCopy = true;
+        }
+
+        /// <summary>A copy with the RemoteConfigKey JSON applied; null when there is none or it is broken.</summary>
+        private T ApplyRemoteJson(RemoteConfig remote)
+        {
+            if (string.IsNullOrEmpty(RemoteConfigKey) || !remote.HasKey(RemoteConfigKey)) return null;
+
+            var json = remote.GetJson(RemoteConfigKey);
+            if (string.IsNullOrEmpty(json)) return null;
+
+            var copy = CreateRuntimeCopy();
             try
             {
                 JsonUtility.FromJsonOverwrite(json, copy);
+                return copy;
             }
             catch (Exception e)
             {
                 Debug.LogError($"Error parsing remote config for {GetType().Name}: {e.Message}");
                 DestroyImmediate(copy);
-                return;
+                return null;
             }
+        }
 
-            _instance = copy;
-            _instanceIsRuntimeCopy = true;
+        private T CreateRuntimeCopy()
+        {
+            var copy = Instantiate((T)this);
+            copy.name = $"{name} (Runtime)";
+            return copy;
+        }
+
+        private static void WarnUnknownKeys(RemoteConfig remote, List<FieldInfo> fields)
+        {
+            var prefix = SettingsFields.RemotePrefix(typeof(T));
+            foreach (var key in remote.GetKeys())
+            {
+                if (!key.StartsWith(prefix, StringComparison.Ordinal)) continue;
+                if (fields.Exists(field => prefix + field.Name == key)) continue;
+                Debug.LogWarning($"Remote config key {key} does nothing: {typeof(T).Name} has no such field.");
+            }
         }
     }
 }
