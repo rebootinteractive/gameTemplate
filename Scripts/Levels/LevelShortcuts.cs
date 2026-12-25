@@ -1,14 +1,17 @@
 #if (UNITY_EDITOR || DEVELOPMENT_BUILD) && ENABLE_LEGACY_INPUT_MANAGER
 using CorePublic.Managers;
+using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 namespace CorePublic.Levels
 {
     /// <summary>
     /// Level keys for fast level work in Play mode (Editor and development builds): R plays the level on screen again,
     /// Left / Right arrow load the previous / next level in the funnel, also from the win and lose screens. Shows
-    /// "Level 4 · file" for a moment after each jump. Needs the game's ILevelLoader (LevelNavigation). No scene setup:
-    /// it makes its own object each Play session.
+    /// "Level 4 · file" for a moment after each jump. Ignored while typing in a text field.
+    /// Needs the game's ILevelLoader (LevelNavigation). No scene setup: it makes its own object each Play session.
     /// </summary>
     public class LevelShortcuts : MonoBehaviour
     {
@@ -43,7 +46,7 @@ namespace CorePublic.Levels
 
         void Update()
         {
-            if (_instance != this || !LevelNavigation.CanLoad) return;
+            if (_instance != this || !LevelNavigation.CanLoad || IsTyping()) return;
             bool done = false;
             if (Input.GetKeyDown(KeyCode.R)) done = LevelNavigation.Restart();
             else if (Input.GetKeyDown(KeyCode.RightArrow)) done = LevelNavigation.Step(+1);
@@ -55,6 +58,15 @@ namespace CorePublic.Levels
             _label = data && data.levelJson ? $"Level {index + 1} · {data.levelJson.name}" : $"Level {index + 1}";
             _labelUntil = Time.unscaledTime + LabelSeconds;
             Debug.Log($"[LevelShortcuts] {_label}");
+        }
+
+        /// <summary>A text field (TextMesh Pro or legacy UI) has the focus, so the keys belong to it.</summary>
+        static bool IsTyping()
+        {
+            var selected = EventSystem.current ? EventSystem.current.currentSelectedGameObject : null;
+            if (!selected) return false;
+            if (selected.TryGetComponent(out TMP_InputField tmp)) return tmp.isFocused;
+            return selected.TryGetComponent(out InputField legacy) && legacy.isFocused;
         }
 
         void OnGUI()
