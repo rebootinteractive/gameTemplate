@@ -10,7 +10,7 @@ using UnityEngine;
 namespace CorePublic.Managers
 {
     [AddComponentMenu("*Reboot/Managers/Core Manager")]
-    public sealed class CoreManager : BaseManager<CoreManager>, IStats
+    public sealed class CoreManager : BaseManager<CoreManager>
     {
 
         private static string LevelSaveKey = "GameLevel";
@@ -563,36 +563,6 @@ namespace CorePublic.Managers
         public new void ReleaseInstance()
         {
             base.ReleaseInstance();
-        }
-
-        public string GetStats()
-        {
-            var stats = "";
-            stats += "v " + Application.version;
-
-#if UNITY_ANDROID
-            stats += "_" + RebootSettings.Instance.androidVersionCode;
-#elif UNITY_IOS
-            stats += "_"+RebootSettings.Instance.iosBuildNumber;
-#endif
-
-            stats += "\nGame State: " + GameState;
-            stats += "\nLevel: " + Level;
-
-            if (CurrencyData.Instance)
-            {
-                stats += "\nCurrencies:";
-                foreach (var currency in CurrencyData.Instance.currencies)
-                {
-                    stats += "\n" + currency.name + ": " + currency.Value;
-                }
-            }
-
-#if UNITY_EDITOR
-            if (UnityEditor.EditorSettings.enterPlayModeOptions != UnityEditor.EnterPlayModeOptions.None)
-                stats += "\n<color=red>FAST MODE IS ACTIVE, BE CAUTIOUS</color>";
-#endif
-            return stats;
         }
     }
 }

@@ -1,11 +1,9 @@
-using System;
-using CorePublic.Interfaces;
 using CorePublic.Managers;
 using UnityEngine;
 
 namespace CorePublic.Helpers
 {
-    public class Chronometer : MonoBehaviour, IStats
+    public class Chronometer : MonoBehaviour
     {
         [SerializeField] private Modes mode;
         [SerializeField] private float timer;
@@ -59,14 +57,6 @@ namespace CorePublic.Helpers
         {
             timer = 0;
             _isActive = false;
-        }
-
-        public string GetStats()
-        {
-            var timeSpan = TimeSpan.FromSeconds(timer);
-            var timeText = gameObject.name +
-                           $"  {timeSpan.Hours:D2}:{timeSpan.Minutes:D2}:{timeSpan.Seconds:D2}:{timeSpan.Milliseconds:D3}";
-            return timeText;
         }
     }
 }

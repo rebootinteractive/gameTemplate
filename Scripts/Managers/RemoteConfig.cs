@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace CorePublic.Managers
 {
-    public class RemoteConfig : BaseManager<RemoteConfig>, IStats, IPrerequisite
+    public class RemoteConfig : BaseManager<RemoteConfig>, IPrerequisite
     {
         private struct UserAttributes {
             public bool expansionFlag;
@@ -21,6 +21,7 @@ namespace CorePublic.Managers
             public string appVersion;
         }
     
+        [Tooltip("Only used by the Firebase version: lists its keys in the debug panel.")]
         [SerializeField] protected bool showDebugLogs;
     
         protected bool IsReady;
@@ -183,13 +184,12 @@ namespace CorePublic.Managers
         }
 
 
+        /// <summary>Every key and its value as text, one per line, for a debug panel.</summary>
         public virtual string GetStats()
         {
-            if (!showDebugLogs) return null;
-        
             if (!IsReady)
             {
-                return "<color=#FF0000> Remote config is not ready! </color>";
+                return "Remote config is not ready";
             }
         
             var stats = "";

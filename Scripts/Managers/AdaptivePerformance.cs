@@ -1,13 +1,12 @@
 using System;
 using System.Collections;
 using CorePublic.Helpers;
-using CorePublic.Interfaces;
 using UnityEngine;
 
 namespace CorePublic.Managers
 {
     [RequireComponent(typeof(FPSCounter))]
-    public class AdaptivePerformance : Singleton<AdaptivePerformance>, IStats
+    public class AdaptivePerformance : Singleton<AdaptivePerformance>
     {
         public enum PerformanceTiers
         {
@@ -142,13 +141,6 @@ namespace CorePublic.Managers
         private void UpdateQualitySettings()
         {
             QualitySettings.SetQualityLevel((int)ActivePerformanceTier);
-        }
-
-        public string GetStats()
-        {
-            string stats = "Performance Tier: " + ActivePerformanceTier + "\n";
-            stats += "Locked FPS: " + Application.targetFrameRate;  
-            return stats;
         }
     }
 }

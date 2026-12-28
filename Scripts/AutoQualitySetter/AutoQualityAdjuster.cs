@@ -1,10 +1,9 @@
 using System.Collections;
-using CorePublic.Interfaces;
 using UnityEngine;
 
 namespace CorePublic.AutoQualitySetter
 {
-    public class AutoQualityAdjuster : MonoBehaviour, IStats
+    public class AutoQualityAdjuster : MonoBehaviour
     {
         public bool enableDynamicQualityAdjustment = true;
 
@@ -139,30 +138,6 @@ namespace CorePublic.AutoQualitySetter
 
                 yield return null;
             }
-        }
-
-        public string GetStats()
-        {
-            string text =
-                "Device Model: " + SystemInfo.deviceModel +
-                "\nQuality Level: " + (QualitySettings.GetQualityLevel() == 0 ? "Low" :
-                    QualitySettings.GetQualityLevel() == 1 ? "Medium" : "High") +
-                "\nGraphics Device: " + SystemInfo.graphicsDeviceName +
-                "\nGraphics Memory Size: " + SystemInfo.graphicsMemorySize + " MB" +
-                "\nOperating System: " + SystemInfo.operatingSystem +
-                "\nCPU Type: " + SystemInfo.processorType +
-                "\nCPU Count: " + SystemInfo.processorCount;
-
-            if (foundBenchmarkData != null)
-            {
-                text += "\nBenchmark Score: " + foundBenchmarkData.score;
-            }
-            else
-            {
-                text += "\nBenchmark Score: Not Found";
-            }
-
-            return text;
         }
     }
 }

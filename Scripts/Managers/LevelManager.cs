@@ -12,7 +12,7 @@ using Random = UnityEngine.Random;
 
 namespace CorePublic.Managers
 {
-    public class LevelManager : BaseManager<LevelManager>, IStats
+    public class LevelManager : BaseManager<LevelManager>
     {
 
         [Tooltip("If checked, level manager will load last played level automatically when game is started")]
@@ -284,18 +284,6 @@ namespace CorePublic.Managers
 
             // Clear cache when object is destroyed
             ClearRepeatingLevelCache();
-        }
-
-        public string GetStats()
-        {
-            string stats = "";
-            stats += "Is Level Loaded: " + LevelIsLoaded + "\n";
-            if (ActiveLevelData)
-            {
-                stats += "Active Level: " + ActiveLevelData.LevelName;
-            }
-
-            return stats;
         }
     }
 }

@@ -1,9 +1,8 @@
-using CorePublic.Interfaces;
 using UnityEngine;
 
 namespace CorePublic.Managers
 {
-    public abstract class LeanTouchInputManager : MonoBehaviour, IStats
+    public abstract class LeanTouchInputManager : MonoBehaviour
     {
         public bool IsInputActive { get; protected set; }
 
@@ -36,11 +35,6 @@ namespace CorePublic.Managers
         {
             if (IsInputActive)
                 DeactivateInput();
-        }
-
-        public virtual string GetStats()
-        {
-            return $"IsInputActive: {IsInputActive}";
         }
     }
 }
