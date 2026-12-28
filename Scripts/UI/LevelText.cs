@@ -3,7 +3,8 @@
 namespace CorePublic.UI
 {
     /// <summary>
-    ///     Retrieve current level from game controller and assign it to text component of gameObject
+    ///     Shows the level number (from 1) on this object's text. After a win it keeps the number of the level just
+    ///     won, even if the level counter already went up, until that level is unloaded or the next one starts.
     /// </summary>
     public class LevelText : TextController
     {
@@ -14,20 +15,36 @@ namespace CorePublic.UI
             _coreManager = CoreManager.Request();
 
             if (_coreManager == null) return;
-            GlobalActions.OnLevelChanged+=LevelIsChanged;
+            GlobalActions.OnLevelChanged += OnLevelChanged;
+            GlobalActions.OnLevelDestroyed += ShowCurrentLevel;
+            GlobalActions.OnNewLevelLoaded += ShowCurrentLevel;
+            GlobalActions.OnGameStarted += ShowCurrentLevel;   // games without a LevelManager load no level
 
-            LevelIsChanged(_coreManager.Level);
+            ShowLevel(_coreManager.DisplayLevel);
         }
 
         private void OnDestroy()
         {
-            GlobalActions.OnLevelChanged-=LevelIsChanged;
+            GlobalActions.OnLevelChanged -= OnLevelChanged;
+            GlobalActions.OnLevelDestroyed -= ShowCurrentLevel;
+            GlobalActions.OnNewLevelLoaded -= ShowCurrentLevel;
+            GlobalActions.OnGameStarted -= ShowCurrentLevel;
         }
 
-        private void LevelIsChanged(int level)
+        private void OnLevelChanged(int level)
         {
-            level++;
-            SetText(level.ToString());
+            if (_coreManager) ShowLevel(_coreManager.DisplayLevel);
+        }
+
+        // The won level is gone by now. Not DisplayLevel: CoreManager may hear the same event after this text.
+        private void ShowCurrentLevel()
+        {
+            ShowLevel(CoreManager.GameLevel);
+        }
+
+        private void ShowLevel(int level)
+        {
+            SetText((level + 1).ToString());
         }
     }
 }

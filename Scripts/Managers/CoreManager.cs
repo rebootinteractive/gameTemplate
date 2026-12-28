@@ -98,6 +98,16 @@ namespace CorePublic.Managers
 
         public int Level => GameLevel;
 
+        // The level that was just won, while it is still on screen; null otherwise.
+        private int? _wonLevel;
+
+        /// <summary>
+        /// The level to show in the UI (0-based, like <see cref="Level"/>). After a win, <see cref="Level"/> may go up
+        /// (and be saved) while the player still looks at the level they won: this stays on that level until it is
+        /// unloaded or the next one starts.
+        /// </summary>
+        public int DisplayLevel => _wonLevel ?? GameLevel;
+
         public static int GameLevel
         {
             get => PlayerPrefs.GetInt(LevelSaveKey, 0);
@@ -136,6 +146,7 @@ namespace CorePublic.Managers
         private IEnumerator Start()
         {
             _hasLevelManager = LevelManager.Request();
+            GlobalActions.OnLevelDestroyed += ClearWonLevel;
 
             if (autoStart)
             {
@@ -155,6 +166,7 @@ namespace CorePublic.Managers
         public new void OnDestroy()
         {
             base.OnDestroy();
+            GlobalActions.OnLevelDestroyed -= ClearWonLevel;
             if (!saveEnabled)
                 PlayerPrefs.DeleteAll();
 
@@ -186,6 +198,7 @@ namespace CorePublic.Managers
             ClearPendingResult();
             _pauseOwners.Clear();
             ReviveCounter = 0;
+            ClearWonLevel();
             GameState = GameStates.InGame;
             LastSavedGameState = GameState;
             GlobalActions.OnGameStarted?.Invoke();
@@ -227,6 +240,8 @@ namespace CorePublic.Managers
             }
 
             LostCounter = 0;
+            // Before OnGameWin: its listeners may increase the level.
+            _wonLevel = GameLevel;
             GameState = GameStates.Win;
             LastSavedGameState = GameState;
             GlobalActions.OnGameWin?.Invoke();
@@ -446,6 +461,11 @@ namespace CorePublic.Managers
             Debug.Log("Game is paused: " + result + " will be applied when the game resumes");
         }
 
+        private void ClearWonLevel()
+        {
+            _wonLevel = null;
+        }
+
         private void ClearPendingResult()
         {
             _pendingResult = PendingResult.None;
@@ -468,6 +488,7 @@ namespace CorePublic.Managers
         public void SetStateToIdle()
         {
             ClearPendingResult();
+            ClearWonLevel();
             _pauseOwners.Clear();
             GameState = GameStates.Idle;
             LastSavedGameState = GameState;
