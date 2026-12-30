@@ -12,7 +12,8 @@ namespace CorePublic.Editor.Settings
 {
     /// <summary>
     /// Reboot > Settings: every GlobalSO class with [SettingsTab] as a tab with its normal Inspector, a search over all
-    /// of them, and checks. Right-click a parameter (or use the search) to copy its remote config key.
+    /// of them, and checks. Right-click a parameter (or use the search) to copy its remote config key. The toolbar
+    /// saves the assets (SettingsSaver) and takes the selected one back to the last commit (SettingsRevert).
     /// </summary>
     public sealed class SettingsWindow : EditorWindow
     {
@@ -32,6 +33,9 @@ namespace CorePublic.Editor.Settings
         private ScrollView _page;
         private VisualElement _inspectorHost;
         private ScriptableObject _inspected;
+        private SettingsSaver _saver;
+        private SettingsRevert _revert;
+        private bool _hadUnsaved;
 
         [MenuItem("Reboot/Settings", priority = 0)]
         public static void Open() => GetWindow<SettingsWindow>("Settings");
@@ -49,13 +53,24 @@ namespace CorePublic.Editor.Settings
             EditorApplication.playModeStateChanged += OnPlayModeChanged;
             EditorApplication.contextualPropertyMenu += AddCopyKey;
             _tabs = SettingsTab.FindAll();
+            _saver = new SettingsSaver();
+            _saver.Poll(Assets);
+            _revert = new SettingsRevert();
+            LookAtCommit();
         }
 
         private void OnDisable()
         {
+            _saver.Flush(Assets);
             EditorApplication.playModeStateChanged -= OnPlayModeChanged;
             EditorApplication.contextualPropertyMenu -= AddCopyKey;
         }
+
+        // The poll stops while another tab covers the window.
+        private void OnBecameInvisible() => _saver?.Flush(Assets);
+
+        // A commit, pull or branch switch happens outside Unity.
+        private void OnFocus() => LookAtCommit();
 
         private void OnProjectChange() => Refresh();
 
@@ -66,6 +81,7 @@ namespace CorePublic.Editor.Settings
             _tabs = SettingsTab.FindAll();
             _problems = null;
             UpdateInspector();
+            LookAtCommit();
         }
 
         // The Inspector is an InspectorElement, as in Unity's own Inspector: Odin draws some fields ([Min]) with
@@ -86,6 +102,7 @@ namespace CorePublic.Editor.Settings
 
             // In Play the shown object changes when the game loads its settings, and values change on their own.
             rootVisualElement.schedule.Execute(UpdateInspector).Every(PollMilliseconds);
+            rootVisualElement.schedule.Execute(UpdateSaving).Every(PollMilliseconds);
             UpdateInspector();
         }
 
@@ -93,6 +110,32 @@ namespace CorePublic.Editor.Settings
 
         private SettingsTab SelectedTab =>
             selected == CheckTab ? null : _tabs.Find(tab => tab.Type.FullName == selected) ?? _tabs.FirstOrDefault();
+
+        private IEnumerable<ScriptableObject> Assets => _tabs.Select(tab => tab.Asset);
+
+        /// <summary>What Save and Revert act on; null while searching, on the Check tab, or without an asset.</summary>
+        private ScriptableObject SelectedAsset => IsSearching ? null : SelectedTab?.Asset;
+
+        /// <summary>In Play with remote values the window edits a copy, which can't be saved.</summary>
+        private bool ShowsCopy => SelectedAsset && SelectedTab.Shown != SelectedAsset;
+
+        private bool HasUnsaved => SelectedAsset
+            ? !ShowsCopy && SettingsSaver.IsUnsaved(SelectedAsset)
+            : Assets.Any(SettingsSaver.IsUnsaved);
+
+        private void LookAtCommit()
+        {
+            _revert?.Look(SelectedAsset);
+            Repaint();
+        }
+
+        private void UpdateSaving()
+        {
+            if (_saver.Poll(Assets)) LookAtCommit();
+            if (HasUnsaved == _hadUnsaved) return;
+            _hadUnsaved = HasUnsaved;
+            Repaint();
+        }
 
         /// <summary>Shows the selected tab's Inspector; none while searching or on the Check tab.</summary>
         private void UpdateInspector()
@@ -116,9 +159,55 @@ namespace CorePublic.Editor.Settings
             using (var change = new EditorGUI.ChangeCheckScope())
             {
                 search = _searchField.OnToolbarGUI(search) ?? "";
-                if (change.changed) UpdateInspector();
+                if (change.changed)
+                {
+                    UpdateInspector();
+                    LookAtCommit();
+                }
+
+                DrawSaving();
             }
         }
+
+        private void DrawSaving()
+        {
+            var autosave = GUILayout.Toggle(SettingsSaver.Autosave,
+                new GUIContent("Autosave", "Saves an asset by itself shortly after you change it in this window."),
+                EditorStyles.toolbarButton, GUILayout.ExpandWidth(false));
+            if (autosave != SettingsSaver.Autosave)
+            {
+                SettingsSaver.Autosave = autosave;
+                if (autosave) _saver.Flush(Assets);
+                LookAtCommit();
+            }
+
+            using (new EditorGUI.DisabledScope(!HasUnsaved))
+                if (GUILayout.Button(new GUIContent("Save", SelectedAsset
+                            ? "Saves the selected asset. Grey when it has no unsaved changes."
+                            : "Saves every settings asset with unsaved changes."),
+                        EditorStyles.toolbarButton, GUILayout.ExpandWidth(false)))
+                {
+                    if (SelectedAsset) SettingsSaver.Save(SelectedAsset);
+                    else foreach (var asset in Assets) SettingsSaver.Save(asset);
+                    LookAtCommit();
+                }
+
+            if (!_revert.HasGit) return;
+
+            using (new EditorGUI.DisabledScope(ShowsCopy || !_revert.CanRevert))
+                if (GUILayout.Button(new GUIContent("Revert", RevertTooltip), EditorStyles.toolbarButton,
+                        GUILayout.ExpandWidth(false)))
+                {
+                    if (_revert.AskAndRevert()) LookAtCommit();
+                    GUIUtility.ExitGUI(); // the dialog ended this draw's layout
+                }
+        }
+
+        private string RevertTooltip =>
+            !SelectedAsset ? "Select one settings tab to revert it."
+            : ShowsCopy ? "These are remote config's values. Stop Play to revert the asset."
+            : !_revert.IsCommitted ? "This asset isn't in the last commit, so there is nothing to go back to."
+            : "Takes the whole selected asset back to the last commit.";
 
         /// <summary>What is above the Inspector, or the whole page for the search and the checks.</summary>
         private void DrawPage()
@@ -149,11 +238,13 @@ namespace CorePublic.Editor.Settings
 
         private void Select(string id)
         {
+            _saver.Flush(Assets);
             selected = id;
             search = "";
             _page.scrollOffset = Vector2.zero;
             GUI.FocusControl(null);
             UpdateInspector();
+            LookAtCommit();
         }
 
         private void DrawTabHeader(SettingsTab tab)
