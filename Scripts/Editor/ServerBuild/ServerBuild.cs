@@ -12,9 +12,9 @@ namespace CorePublic.Editor.ServerBuild
 {
     /// <summary>
     /// Starts a build of this project on the studio build server (Jenkins, through Reboot Hub) for the
-    /// branch and commit checked out here, in force mode. It runs the reboot-hub command of the Claude Code
-    /// plugin, which uses the hub key that `reboot-hub login` saved on this computer, so Unity never
-    /// handles a key. The server builds what is pushed to GitHub, not local files.
+    /// branch and commit checked out here; Jenkins gives it the next build number. It runs the reboot-hub
+    /// command of the Claude Code plugin, which uses the hub key that `reboot-hub login` saved on this
+    /// computer, so Unity never handles a key. The server builds what is pushed to GitHub, not local files.
     /// </summary>
     public static class ServerBuild
     {
@@ -71,7 +71,7 @@ namespace CorePublic.Editor.ServerBuild
 
             string message =
                 $"Project: {project}\nBranch: {branch}\nCommit: {commit.Substring(0, 8)}\n" +
-                $"Platform: {platform}\nForce: on (skips the version-increment check)\n\n" +
+                $"Platform: {platform}\n\n" +
                 "The server builds the pushed commit. Its status is posted in #builds.";
             if (dirty)
                 message += "\n\nYou have uncommitted changes. They won't be in the build.";
@@ -83,8 +83,7 @@ namespace CorePublic.Editor.ServerBuild
                            $"\"project\":{Json(project)}," +
                            $"\"branch\":{Json(branch)}," +
                            $"\"commit\":{Json(commit)}," +
-                           $"\"platform\":{Json(platform)}," +
-                           "\"force\":true}";
+                           $"\"platform\":{Json(platform)}}}";
 
             string args = $"{Quote(hub)} call builds build {Quote(input)}";
             _runningLabel = $"{project} {branch} ({platform})";

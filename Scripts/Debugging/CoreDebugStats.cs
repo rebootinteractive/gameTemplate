@@ -21,13 +21,7 @@ namespace CorePublic.Debugging
         {
             string version = Application.version;
             var settings = RebootSettings.Instance;
-            if (!settings) return version;
-#if UNITY_ANDROID
-            version += $" ({settings.androidVersionCode})";
-#elif UNITY_IOS
-            version += $" ({settings.iosBuildNumber})";
-#endif
-            return version;
+            return settings && !string.IsNullOrEmpty(settings.BuiltNumber) ? $"{version} ({settings.BuiltNumber})" : version;
         }
 
         // Counted from 1, like the number the player sees.

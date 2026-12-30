@@ -110,13 +110,27 @@ namespace CorePublic.ScriptableObjects
         public string androidBundleID;
         public string iosBundleID="com.reboot.testgames";
         public string bundleVersion = "1.0.0";
-        public int iosBuildNumber = 1;
-        public int androidVersionCode = 1;
         public string remoteConfigEnvironmentIDAndroid = "xxx_android_xxx";
         public string remoteConfigEnvironmentIDIOS = "xxx_ios_xxx";
         public string remoteConfigEnvironmentIDDebug = "xxx_dev_xxx";
 
+        // A game can't read its own build number while it runs, so RebootBuildPreProcessor puts it here
+        // for the length of a build. The number itself is in Player Settings, set by Jenkins.
+        [SerializeField, HideInInspector] private string builtNumber;
+
+        /// <summary>The build number of the running build. Empty in the Editor.</summary>
+        public string BuiltNumber => builtNumber;
+
 #if UNITY_EDITOR
+        /// <summary>Only for the build step: writes the number into the asset, or clears it with "".</summary>
+        public void SetBuiltNumber(string number)
+        {
+            if ((builtNumber ?? "") == number) return;
+            builtNumber = number;
+            EditorUtility.SetDirty(this);
+            AssetDatabase.SaveAssetIfDirty(this);
+        }
+
         public void UpdateProjectSettings()
         {
             PlayerSettings.companyName = "Reboot Interactive";
@@ -124,8 +138,6 @@ namespace CorePublic.ScriptableObjects
             PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.iOS, iosBundleID);
             PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, androidBundleID);
             PlayerSettings.bundleVersion = bundleVersion;
-            PlayerSettings.Android.bundleVersionCode = androidVersionCode;            
-            PlayerSettings.iOS.buildNumber = iosBuildNumber.ToString();
             PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { gameIcon }, IconKind.Any);
 
             // Ensure this settings asset is in preloaded assets for runtime access
@@ -137,7 +149,7 @@ namespace CorePublic.ScriptableObjects
         public bool ReadyToBuild(out string error)
         {
             error = "";
-            bool fieldsFull = gameName != "" && androidBundleID != "" && iosBundleID != "" && iosBuildNumber >= 0 &&
+            bool fieldsFull = gameName != "" && androidBundleID != "" && iosBundleID != "" &&
                               remoteConfigEnvironmentIDAndroid != "" && remoteConfigEnvironmentIDIOS != "";
             if (!fieldsFull)
             {
@@ -149,8 +161,6 @@ namespace CorePublic.ScriptableObjects
                 PlayerSettings.productName != gameName ||
                 PlayerSettings.GetApplicationIdentifier(BuildTargetGroup.iOS) != iosBundleID ||
                 PlayerSettings.GetApplicationIdentifier(BuildTargetGroup.Android) != androidBundleID ||
-                PlayerSettings.Android.bundleVersionCode != androidVersionCode ||
-                PlayerSettings.iOS.buildNumber != iosBuildNumber.ToString() ||
                 PlayerSettings.bundleVersion != bundleVersion ||
                 PlayerSettings.GetIconsForTargetGroup(BuildTargetGroup.Unknown)[0] != gameIcon)
             {

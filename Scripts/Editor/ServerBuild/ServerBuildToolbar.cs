@@ -61,7 +61,7 @@ namespace CorePublic.Editor.ServerBuild
                 name = ButtonName,
                 text = "Build",
                 tooltip = "Build this branch's pushed commit on the build server (Jenkins), " +
-                          "all platforms, force mode. Status in #builds.\n" +
+                          "all platforms. Status in #builds.\n" +
                           "Single platform: Reboot > Build On Server.",
             };
             _button.AddToClassList("unity-toolbar-button");
