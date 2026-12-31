@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using CorePublic.CurrencySystem;
 using CorePublic.Helpers;
 using CorePublic.Interfaces;
+using CorePublic.SaveSystem;
 using CorePublic.ScriptableObjects;
 using UnityEngine;
 
@@ -27,8 +28,8 @@ namespace CorePublic.Managers
 
         public static GameStates LastSavedGameState
         {
-            get => (GameStates)PlayerPrefs.GetInt(LastSavedGameStateKey, (int)GameStates.Idle);
-            set => PlayerPrefs.SetInt(LastSavedGameStateKey, (int)value);
+            get => (GameStates)SaveStore.GetInt(LastSavedGameStateKey, (int)GameStates.Idle);
+            set => SaveStore.SetInt(LastSavedGameStateKey, (int)value);
         }
 
         public GameStates GameState { get; private set; } = GameStates.Idle;
@@ -110,11 +111,11 @@ namespace CorePublic.Managers
 
         public static int GameLevel
         {
-            get => PlayerPrefs.GetInt(LevelSaveKey, 0);
+            get => SaveStore.GetInt(LevelSaveKey, 0);
             private set
             {
-                PlayerPrefs.SetInt(LevelSaveKey, value);
-                PlayerPrefs.Save();
+                SaveStore.SetInt(LevelSaveKey, value);
+                SaveStore.Save();
             }
         }
 
@@ -129,8 +130,8 @@ namespace CorePublic.Managers
         /// </summary>
         public int LostCounter
         {
-            get => PlayerPrefs.GetInt("LostCounter", 0);
-            private set => PlayerPrefs.SetInt("LostCounter", value);
+            get => SaveStore.GetInt("LostCounter", 0);
+            private set => SaveStore.SetInt("LostCounter", value);
         }
 
         public int ReviveCounter { get; private set; }
@@ -147,6 +148,7 @@ namespace CorePublic.Managers
         {
             _hasLevelManager = LevelManager.Request();
             GlobalActions.OnLevelDestroyed += ClearWonLevel;
+            SaveStore.DataReplaced += OnSaveReplaced;
 
             if (autoStart)
             {
@@ -167,8 +169,9 @@ namespace CorePublic.Managers
         {
             base.OnDestroy();
             GlobalActions.OnLevelDestroyed -= ClearWonLevel;
+            SaveStore.DataReplaced -= OnSaveReplaced;
             if (!saveEnabled)
-                PlayerPrefs.DeleteAll();
+                SaveStore.ClearProgress(false);
 
             if (autoStart)
             {
@@ -508,10 +511,20 @@ namespace CorePublic.Managers
         }
 
 
+        // OnLevelChanged isn't raised: it would load the level.
+        private static void OnSaveReplaced()
+        {
+            var currencyData = CurrencyData.Instance;
+            if (currencyData == null || currencyData.currencies == null || currencyData.currencies.Length == 0) return;
+            foreach (var currency in currencyData.currencies) currency.OnValueChanged?.Invoke(currency.Value);
+            GlobalActions.OnGameMoneyChanged?.Invoke(currencyData.currencies[0].Value);
+        }
+
+        /// <summary>Forgets the player's progress. Purchases and device settings (sound, quality...) stay.</summary>
         public static void ClearSaveData()
         {
             Debug.Log("Save data cleared!");
-            PlayerPrefs.DeleteAll();
+            SaveStore.ClearProgress();
         }
 
         public static void IncreaseLevel()

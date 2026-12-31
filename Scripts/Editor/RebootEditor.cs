@@ -1,3 +1,5 @@
+using CorePublic.Managers;
+using CorePublic.SaveSystem;
 using CorePublic.ScriptableObjects;
 using UnityEditor;
 using UnityEngine;
@@ -37,8 +39,14 @@ namespace CorePublic.Editor
         [MenuItem("Reboot/Clear Save Data %#c")]
         public static void ClearSaveData()
         {
-            Debug.Log("Clearing save data");
-            PlayerPrefs.DeleteAll();
+            CoreManager.ClearSaveData();
+        }
+
+        [MenuItem("Reboot/Clear Shop Data")]
+        public static void ClearShopData()
+        {
+            SaveStore.ClearPurchases();
+            Debug.Log("Shop data cleared!");
         }
 
 

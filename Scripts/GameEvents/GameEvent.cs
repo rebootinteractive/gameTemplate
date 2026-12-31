@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using CorePublic.SaveSystem;
 using UnityEngine;
 
 namespace CorePublic.GameEvents
@@ -16,15 +17,17 @@ namespace CorePublic.GameEvents
         public void Initialize()
         {
             listeners.Clear();
-            if (persistent)
-            {
-                numberOfInvocations = PlayerPrefs.GetInt(guid, 0);
-            }
-            else
-            {
-                numberOfInvocations = 0;
-            }
+            SaveStore.DataReplaced -= ReadInvocations;
+            if (persistent) SaveStore.DataReplaced += ReadInvocations;
+            ReadInvocations();
         }
+
+        private void ReadInvocations()
+        {
+            numberOfInvocations = persistent ? SaveStore.GetInt(SaveKey) : 0;
+        }
+
+        private string SaveKey => "gameEvent_" + guid;
 
         #if UNITY_EDITOR
         private void Reset()
@@ -56,7 +59,7 @@ namespace CorePublic.GameEvents
         public void Invoke()
         {
             numberOfInvocations++;
-            if (persistent) PlayerPrefs.SetInt(guid, numberOfInvocations);
+            if (persistent) SaveStore.SetInt(SaveKey, numberOfInvocations);
             Raise();
         }
 

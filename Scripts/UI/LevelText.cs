@@ -1,4 +1,5 @@
 ﻿using CorePublic.Managers;
+using CorePublic.SaveSystem;
 
 namespace CorePublic.UI
 {
@@ -17,6 +18,7 @@ namespace CorePublic.UI
             if (_coreManager == null) return;
             GlobalActions.OnLevelChanged += OnLevelChanged;
             GlobalActions.OnLevelDestroyed += ShowCurrentLevel;
+            SaveStore.DataReplaced += ShowCurrentLevel;
             GlobalActions.OnNewLevelLoaded += ShowCurrentLevel;
             GlobalActions.OnGameStarted += ShowCurrentLevel;   // games without a LevelManager load no level
 
@@ -27,6 +29,7 @@ namespace CorePublic.UI
         {
             GlobalActions.OnLevelChanged -= OnLevelChanged;
             GlobalActions.OnLevelDestroyed -= ShowCurrentLevel;
+            SaveStore.DataReplaced -= ShowCurrentLevel;
             GlobalActions.OnNewLevelLoaded -= ShowCurrentLevel;
             GlobalActions.OnGameStarted -= ShowCurrentLevel;
         }

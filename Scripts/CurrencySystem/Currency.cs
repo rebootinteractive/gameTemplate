@@ -1,4 +1,5 @@
 using System;
+using CorePublic.SaveSystem;
 using UnityEngine;
 
 namespace CorePublic.CurrencySystem
@@ -8,7 +9,8 @@ namespace CorePublic.CurrencySystem
     {
         public string name;
         public float defaultValue;
-        public float Value => PlayerPrefs.GetFloat(name, defaultValue);
+        public float Value => SaveStore.GetFloat(SaveKey, defaultValue);
+        private string SaveKey => "currency_" + name;
         public Action<float> OnValueChanged { get; set; }
         public Action<float> OnNonRegisteredValueChanged { get; set; }
         public Action OnValueRegistered { get; set; }
@@ -25,8 +27,8 @@ namespace CorePublic.CurrencySystem
 
             var newValue = Value - amount;
             newValue = Mathf.Max(0, newValue);
-            PlayerPrefs.SetFloat(name, newValue);
-            PlayerPrefs.Save();
+            SaveStore.SetFloat(SaveKey, newValue);
+            SaveStore.Save();
             OnValueChanged?.Invoke(newValue);
             return true;
         }
@@ -36,8 +38,8 @@ namespace CorePublic.CurrencySystem
             if (register)
             {
                 var newValue = Value + amount;
-                PlayerPrefs.SetFloat(name, newValue);
-                PlayerPrefs.Save();
+                SaveStore.SetFloat(SaveKey, newValue);
+                SaveStore.Save();
                 OnValueChanged?.Invoke(newValue);
             }
             else
@@ -51,7 +53,8 @@ namespace CorePublic.CurrencySystem
         public void RegisterNonRegisteredValue()
         {
             var newValue = Value + NonRegisteredValue;
-            PlayerPrefs.SetFloat(name, newValue);
+            SaveStore.SetFloat(SaveKey, newValue);
+            SaveStore.Save();
             OnValueChanged?.Invoke(newValue);
             NonRegisteredValue = 0;
             OnValueRegistered?.Invoke();
@@ -77,8 +80,8 @@ namespace CorePublic.CurrencySystem
 
         public void ClearValue()
         {
-            PlayerPrefs.DeleteKey(name);
-            OnValueChanged?.Invoke(0);
+            SaveStore.DeleteKey(SaveKey);
+            OnValueChanged?.Invoke(Value);
         }   
     
     }
