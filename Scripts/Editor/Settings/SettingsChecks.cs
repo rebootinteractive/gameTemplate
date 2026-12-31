@@ -42,14 +42,15 @@ namespace CorePublic.Editor.Settings
                 }
 
                 var guid = AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(tab.Asset));
-                if (!managers.Any(text => text.Contains(guid)))
+                if (tab.IsGlobal && !managers.Any(text => text.Contains(guid)))
                     Add($"{tab.Asset.name} is not in the list of a GlobalScriptableObjectManager: the game can't find it.");
 
                 var ownPath = Path.GetFullPath(AssetDatabase.GetAssetPath(MonoScript.FromScriptableObject(tab.Asset)));
                 foreach (var field in tab.Fields)
                 {
                     if (!HasTooltip(field)) Add($"{field.Name} has no tooltip.");
-                    if (!IsUsed(tab.Type, field.Name, ownPath, code)) Add($"{field.Name} may be unused: no code reads it.");
+                    // Only core reads RebootSettings, and only the project's own code is searched.
+                    if (tab.IsGlobal && !IsUsed(tab.Type, field.Name, ownPath, code)) Add($"{field.Name} may be unused: no code reads it.");
                 }
             }
 

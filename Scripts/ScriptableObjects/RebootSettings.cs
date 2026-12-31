@@ -6,6 +6,11 @@ using UnityEngine;
 
 namespace CorePublic.ScriptableObjects
 {
+    /// <summary>
+    /// The app's identity (name, icon, bundle IDs, version) and its remote config environments; the Project tab of
+    /// Reboot > Settings. Not a GlobalSO: builds need it without a scene, and remote config needs it to start.
+    /// </summary>
+    [SettingsTab("Project", 107)]
     public class RebootSettings : ScriptableObject
     {
         private const string SettingsPath = "Assets/Settings/RebootSettings.asset";
@@ -105,13 +110,24 @@ namespace CorePublic.ScriptableObjects
 #endif
         }
 
+        [Header("App (press Update Project Settings after a change)")]
+        [Tooltip("The name under the app's icon on the phone.")]
         public string gameName;
+        [Tooltip("The app's default icon, used wherever Player Settings has no icon of its own for a platform.")]
         public Texture2D gameIcon;
+        [Tooltip("The app's ID on Google Play. A different ID is a different app.")]
         public string androidBundleID;
+        [Tooltip("The app's ID on the App Store. A different ID is a different app.")]
         public string iosBundleID="com.reboot.testgames";
+        [Tooltip("The version players see in the store. Raise the last number after each store release.")]
         public string bundleVersion = "1.0.0";
+
+        [Header("Remote config")]
+        [Tooltip("ID of the Unity remote config environment for Android builds, except development builds.")]
         public string remoteConfigEnvironmentIDAndroid = "xxx_android_xxx";
+        [Tooltip("ID of the Unity remote config environment for iOS builds, except development builds.")]
         public string remoteConfigEnvironmentIDIOS = "xxx_ios_xxx";
+        [Tooltip("ID of the Unity remote config environment for the Editor and development builds. Server builds, internal ones too, use the ones above.")]
         public string remoteConfigEnvironmentIDDebug = "xxx_dev_xxx";
 
         // A game can't read its own build number while it runs, so RebootBuildPreProcessor puts it here

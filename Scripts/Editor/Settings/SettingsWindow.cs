@@ -11,9 +11,10 @@ using UnityEngine.UIElements;
 namespace CorePublic.Editor.Settings
 {
     /// <summary>
-    /// Reboot > Settings: every GlobalSO class with [SettingsTab] as a tab with its normal Inspector, a search over all
-    /// of them, and checks. Right-click a parameter (or use the search) to copy its remote config key. The toolbar
-    /// saves the assets (SettingsSaver) and takes the selected one back to the last commit (SettingsRevert).
+    /// Reboot > Settings: every GlobalSO class with [SettingsTab], and RebootSettings, as a tab with its normal
+    /// Inspector, a search over all of them, and checks. Right-click a parameter (or use the search) to copy its remote
+    /// config key. The toolbar saves the assets (SettingsSaver) and takes the selected one back to the last commit
+    /// (SettingsRevert).
     /// </summary>
     public sealed class SettingsWindow : EditorWindow
     {
@@ -249,6 +250,19 @@ namespace CorePublic.Editor.Settings
 
         private void DrawTabHeader(SettingsTab tab)
         {
+            if (!tab.Asset && !tab.IsGlobal)
+            {
+                EditorGUILayout.HelpBox("This project has no RebootSettings asset yet. Builds need it.", MessageType.Warning);
+                if (GUILayout.Button("Create", GUILayout.Height(24)))
+                {
+                    _ = RebootSettings.Instance; // creates the asset when there is none
+                    Refresh();
+                    GUIUtility.ExitGUI();
+                }
+
+                return;
+            }
+
             if (!tab.Asset)
             {
                 EditorGUILayout.HelpBox($"{tab.Type.Name} has no asset. Create one and add it to the " +
@@ -303,7 +317,7 @@ namespace CorePublic.Editor.Settings
                         using (new EditorGUILayout.VerticalScope())
                             EditorGUILayout.PropertyField(property, new GUIContent(property.displayName, property.tooltip), true);
 
-                        using (new EditorGUI.DisabledScope(!SettingsFields.CanBeRemote(field)))
+                        using (new EditorGUI.DisabledScope(!tab.IsGlobal || !SettingsFields.CanBeRemote(field)))
                             if (GUILayout.Button(new GUIContent("Copy key", SettingsFields.RemoteKey(tab.Type, field.Name)),
                                     EditorStyles.miniButton, GUILayout.Width(KeyButtonWidth)))
                                 CopyRemoteKey(tab.Type, field.Name);
@@ -341,7 +355,7 @@ namespace CorePublic.Editor.Settings
         private static void AddCopyKey(GenericMenu menu, SerializedProperty property)
         {
             var type = property.serializedObject.targetObject.GetType();
-            if (!type.IsDefined(typeof(SettingsTabAttribute), false)) return;
+            if (!type.IsDefined(typeof(SettingsTabAttribute), false) || !SettingsTab.IsGlobalType(type)) return;
 
             var name = property.propertyPath.Split('.')[0];
             menu.AddItem(new GUIContent($"Copy Remote Key ({SettingsFields.RemoteKey(type, name)})"), false,

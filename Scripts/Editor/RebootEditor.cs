@@ -27,15 +27,6 @@ namespace CorePublic.Editor
             }
         }
 
-        [MenuItem("Reboot/Edit Settings")]
-        public static void EditSettings()
-        {
-            var settings = RebootSettings.Instance;
-
-            EditorUtility.FocusProjectWindow();
-            Selection.activeObject = settings;
-        }
-
         [MenuItem("Reboot/Clear Save Data %#c")]
         public static void ClearSaveData()
         {

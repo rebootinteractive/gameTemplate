@@ -18,6 +18,11 @@ namespace CorePublic.Editor.Settings
         public ScriptableObject Asset;
         public List<FieldInfo> Fields;
 
+        /// <summary>False for RebootSettings: it has no remote values and no place in a GlobalScriptableObjectManager.</summary>
+        public bool IsGlobal => IsGlobalType(Type);
+
+        public static bool IsGlobalType(Type type) => typeof(IGlobalSO).IsAssignableFrom(type);
+
         /// <summary>In Play the instance the game reads (a runtime copy when remote values apply), else the asset.</summary>
         public ScriptableObject Shown
         {
@@ -25,7 +30,7 @@ namespace CorePublic.Editor.Settings
             {
                 // Only once the game's managers exist: reading it earlier would skip remote config.
                 var manager = Application.isPlaying ? GlobalScriptableObjectManager.Instance : null;
-                if (!Asset || !manager || !manager.GlobalScriptableObjects.Contains(Asset)) return Asset;
+                if (!Asset || !IsGlobal || !manager || !manager.GlobalScriptableObjects.Contains(Asset)) return Asset;
                 var current = ((IGlobalSO)Asset).Current;
                 return current ? current : Asset;
             }
@@ -34,7 +39,7 @@ namespace CorePublic.Editor.Settings
         public static List<SettingsTab> FindAll()
         {
             return TypeCache.GetTypesWithAttribute<SettingsTabAttribute>()
-                .Where(type => !type.IsAbstract && typeof(IGlobalSO).IsAssignableFrom(type))
+                .Where(type => !type.IsAbstract && (IsGlobalType(type) || type == typeof(RebootSettings)))
                 .Select(type =>
                 {
                     var attribute = type.GetCustomAttribute<SettingsTabAttribute>();

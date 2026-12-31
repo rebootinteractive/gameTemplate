@@ -13,7 +13,8 @@ namespace CorePublic.Editor.Settings
         protected override bool CanDrawValueProperty(InspectorProperty property)
         {
             var root = property.Tree.TargetType;
-            return root != null && root.IsDefined(typeof(SettingsTabAttribute), false) && IsTopLevelField(property);
+            return root != null && root.IsDefined(typeof(SettingsTabAttribute), false) &&
+                   SettingsTab.IsGlobalType(root) && IsTopLevelField(property);
         }
 
         protected override void DrawPropertyLayout(GUIContent label) => CallNextDrawer(label);

@@ -5,6 +5,7 @@ namespace CorePublic.ScriptableObjects
     /// <summary>
     ///     Gives a GlobalSO its own tab in the Reboot > Settings window. One class per topic, e.g.
     ///     [SettingsTab("Enemies")] public class EnemySettings : GlobalSO&lt;EnemySettings&gt;.
+    ///     RebootSettings has one too, without being a GlobalSO: no remote config, no GlobalScriptableObjectManager.
     /// </summary>
     [AttributeUsage(AttributeTargets.Class, Inherited = false)]
     public sealed class SettingsTabAttribute : Attribute
