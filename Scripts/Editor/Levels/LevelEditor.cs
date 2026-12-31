@@ -5,6 +5,7 @@ using CorePublic.Levels;
 using CorePublic.Managers;
 using CorePublic.ScriptableObjects;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 
 namespace CorePublic.Editor.Levels
@@ -16,9 +17,11 @@ namespace CorePublic.Editor.Levels
     /// a level loads it in the running game (LevelNavigation), and the window follows the game's own level changes
     /// (level keys, win / next level, hot reload, debug jumps).
     ///
-    /// A game makes it its own by subclassing (any editor assembly): override DrawLevelDetails for stats or fields,
-    /// CanPreview / PreviewLevel / ClearPreview to build a level into the open scene at edit time, OnLevelSelected,
-    /// DrawExtraButtons and WindowTitle. The menu opens the game's subclass when there is one.
+    /// Outside Play it shows the level in the open game scene (EditorLevelLoader: the game listens to its events and
+    /// builds the level), by itself on a pick with Auto-load on.
+    ///
+    /// A game makes the window its own by subclassing (any editor assembly): override DrawLevelDetails for stats or
+    /// fields, OnLevelSelected, DrawExtraButtons and WindowTitle. The menu opens the game's subclass when there is one.
     /// </summary>
     public class LevelEditor : EditorWindow
     {
@@ -43,13 +46,6 @@ namespace CorePublic.Editor.Levels
 
         protected LevelData Selected => SelectedIndex >= 0 && SelectedIndex < Levels.Length ? Levels[SelectedIndex] : null;
 
-        /// <summary>Edit mode: build each picked level into the scene (only when CanPreview).</summary>
-        protected bool PreviewOnSelect
-        {
-            get => EditorPrefs.GetBool(PrefKey("PreviewOnSelect"), true);
-            set => EditorPrefs.SetBool(PrefKey("PreviewOnSelect"), value);
-        }
-
         bool _hasFunnel;
         string[] _names = Array.Empty<string>();
         LevelData _lastActive;
@@ -67,15 +63,6 @@ namespace CorePublic.Editor.Levels
 
         /// <summary>Extra buttons in the action row.</summary>
         protected virtual void DrawExtraButtons() { }
-
-        /// <summary>The game can build a level into the open scene at edit time (shows Preview / Clear).</summary>
-        protected virtual bool CanPreview => false;
-
-        /// <summary>Builds this level into the open scene at edit time.</summary>
-        protected virtual void PreviewLevel(LevelData level) { }
-
-        /// <summary>Removes the edit-time build.</summary>
-        protected virtual void ClearPreview() { }
 
         // ---------------------------------------------------------------- window
 
@@ -110,10 +97,11 @@ namespace CorePublic.Editor.Levels
             var level = Levels[index];
             EditorPrefs.SetString(PrefKey("Selected"), level ? AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(level)) : "");
             OnLevelSelected(level);
+            if (Application.isPlaying) EditorLevelLoader.SetAfterPlay(level);
             if (!fromGame)
             {
                 if (Application.isPlaying) LoadInGame(level);
-                else if (CanPreview && PreviewOnSelect && level) PreviewLevel(level);
+                else if (EditorLevelLoader.AutoLoad) EditorLevelLoader.Load(level);
             }
             Repaint();
         }
@@ -160,6 +148,7 @@ namespace CorePublic.Editor.Levels
             if (!level) { EditorGUILayout.HelpBox(Levels.Length == 0 ? "No levels." : "Pick a level.", MessageType.Info); return; }
 
             DrawActions(level);
+            if (!Application.isPlaying) DrawSceneLevel(level);
 
             EditorGUILayout.Space();
             using (new EditorGUI.DisabledScope(true))
@@ -181,6 +170,38 @@ namespace CorePublic.Editor.Levels
             }
         }
 
+        /// <summary>Outside Play: the level in the open game scene, or what is missing to show one.</summary>
+        void DrawSceneLevel(LevelData level)
+        {
+            bool isListening = EditorLevelLoader.HasListener || level.LevelPrefab;
+            bool isOpen = EditorLevelLoader.IsGameSceneOpen;
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                using (new EditorGUI.DisabledScope(!isListening || !isOpen))
+                    if (GUILayout.Button(new GUIContent("Load in Scene", "Shows this level in the open game scene, without Play."), GUILayout.Width(110)))
+                        EditorLevelLoader.Load(level);
+                var shown = EditorLevelLoader.Level;
+                using (new EditorGUI.DisabledScope(!shown))
+                    if (GUILayout.Button("Clear", GUILayout.Width(50))) EditorLevelLoader.Clear();
+                EditorLevelLoader.AutoLoad = GUILayout.Toggle(EditorLevelLoader.AutoLoad,
+                    new GUIContent("Auto-load", "Loads a level in the scene when you pick it, when its file is saved and when Play stops. Off: only with Load in Scene."), GUILayout.Width(80));
+                GUILayout.Label(!shown ? "In scene: -" : shown == level ? "In scene: this level" : $"In scene: {shown.name}");
+                GUILayout.FlexibleSpace();
+            }
+
+            if (!isListening)
+                EditorGUILayout.HelpBox("No game code builds levels outside Play, so this level can't be shown in the scene. Subscribe to EditorLevelLoader.LoadLevel and ClearLevel in an [InitializeOnLoad] editor class.", MessageType.Warning);
+            if (isOpen) return;
+            EditorGUILayout.HelpBox("The game scene isn't open, so levels can't be shown in it.", MessageType.Info);
+            if (!GUILayout.Button("Open Game Scene", GUILayout.Width(130))) return;
+            if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            {
+                EditorSceneManager.OpenScene(EditorLevelLoader.GameScenePath);
+                EditorLevelLoader.Load(level);
+            }
+            GUIUtility.ExitGUI();   // the open scene changed in the middle of drawing
+        }
+
         void DrawActions(LevelData level)
         {
             using (new EditorGUILayout.HorizontalScope())
@@ -191,12 +212,6 @@ namespace CorePublic.Editor.Levels
                 }
                 else
                 {
-                    if (CanPreview)
-                    {
-                        if (GUILayout.Button("Preview", GUILayout.Width(70))) PreviewLevel(level);
-                        if (GUILayout.Button("Clear", GUILayout.Width(50))) ClearPreview();
-                        PreviewOnSelect = GUILayout.Toggle(PreviewOnSelect, "Preview on pick", GUILayout.Width(110));
-                    }
                     using (new EditorGUI.DisabledScope(!_hasFunnel))
                     {
                         if (GUILayout.Button(new GUIContent("Set as Selected", "Makes this the saved level counter: the next Play (game scene or boot scene) starts on it."), GUILayout.Width(110)))
